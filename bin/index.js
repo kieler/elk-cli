@@ -17,37 +17,29 @@ const elksvg = require("elkjs-svg");
 const elk = new ELK();
 
 /**
- * elkjs-svg only resolves node ids in edge sources/targets. Elkjs, however,
- * may return port ids there (e.g. "C1.negative"). Replace those with the id of
- * the node owning the port so the renderer can find the edge's parent.
- * Nothing is mutated: the graph is cloned first.
+ * Work around two limitations in elkjs-svg 0.2.1's edge registration:
+ * - Edge endpoints may be port ids, not just node ids.
+ * - Edge section points are relative to the edge's `container`, which may be
+ *   a compound node different from the source node's parent.
+ * Registering an edge in the group of its container also keeps the SVG
+ * transform consistent with the coordinates of its section points.
  */
-function prepareGraphForSvg(graph) {
-    const copy = JSON.parse(JSON.stringify(graph));
-    const portOwners = new Map();
+function createSvgRenderer() {
+    const renderer = new elksvg.Renderer();
 
-    function collectPortOwners(node) {
-        for (const child of node.children || []) {
-            for (const port of child.ports || []) {
-                portOwners.set(port.id, child.id);
-            }
-            collectPortOwners(child);
-        }
-    }
-
-    function remapEdgeEndpoints(node) {
+    renderer.registerEdges = function(node) {
         for (const edge of node.edges || []) {
-            edge.sources = (edge.sources || []).map(id => portOwners.get(id) || id);
-            edge.targets = (edge.targets || []).map(id => portOwners.get(id) || id);
+            const container = edge.container || node.id;
+            if (this._edgeParents[container]) {
+                this._edgeParents[container].push(edge);
+            }
         }
         for (const child of node.children || []) {
-            remapEdgeEndpoints(child);
+            this.registerEdges(child);
         }
-    }
+    };
 
-    collectPortOwners(copy);
-    remapEdgeEndpoints(copy);
-    return copy;
+    return renderer;
 }
 
 const usage = "Supply an elkj graph directly with the -g option or read in an elkj graph from a file with the -f option."
@@ -91,14 +83,13 @@ if (options.g !== undefined) {
 elk.layout(graph, {"logging": options.l, "measureExecutionTime": options.t})
        .then(function(g) {
             if (options.s !== undefined) {
-                let renderer = new elksvg.Renderer();
+                const renderer = createSvgRenderer();
                 let svg = {};
-                const svgGraph = prepareGraphForSvg(g);
                 if (options.c !== undefined) {
                     let css = fs.readFileSync(options.c, "utf-8");
-                    svg = renderer.toSvg(svgGraph, css);
+                    svg = renderer.toSvg(g, css);
                 } else {
-                    svg = renderer.toSvg(svgGraph);
+                    svg = renderer.toSvg(g);
                 }
                 fs.writeFileSync(options.s, svg, "utf-8");
             }
