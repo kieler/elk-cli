@@ -16,6 +16,40 @@ const elksvg = require("elkjs-svg");
 
 const elk = new ELK();
 
+/**
+ * elkjs-svg only resolves node ids in edge sources/targets. Elkjs, however,
+ * may return port ids there (e.g. "C1.negative"). Replace those with the id of
+ * the node owning the port so the renderer can find the edge's parent.
+ * Nothing is mutated: the graph is cloned first.
+ */
+function prepareGraphForSvg(graph) {
+    const copy = JSON.parse(JSON.stringify(graph));
+    const portOwners = new Map();
+
+    function collectPortOwners(node) {
+        for (const child of node.children || []) {
+            for (const port of child.ports || []) {
+                portOwners.set(port.id, child.id);
+            }
+            collectPortOwners(child);
+        }
+    }
+
+    function remapEdgeEndpoints(node) {
+        for (const edge of node.edges || []) {
+            edge.sources = (edge.sources || []).map(id => portOwners.get(id) || id);
+            edge.targets = (edge.targets || []).map(id => portOwners.get(id) || id);
+        }
+        for (const child of node.children || []) {
+            remapEdgeEndpoints(child);
+        }
+    }
+
+    collectPortOwners(copy);
+    remapEdgeEndpoints(copy);
+    return copy;
+}
+
 const usage = "Supply an elkj graph directly with the -g option or read in an elkj graph from a file with the -f option."
 const options = yargs.usage(usage)
                      .option("g", {alias: "graph", describe: "Input elkj graph", type: "string", demandOption: false})
@@ -59,13 +93,12 @@ elk.layout(graph, {"logging": options.l, "measureExecutionTime": options.t})
             if (options.s !== undefined) {
                 let renderer = new elksvg.Renderer();
                 let svg = {};
+                const svgGraph = prepareGraphForSvg(g);
                 if (options.c !== undefined) {
                     let css = fs.readFileSync(options.c, "utf-8");
-                    svg = renderer.toSvg(g,
-                        styles=css,
-                    );
+                    svg = renderer.toSvg(svgGraph, css);
                 } else {
-                    svg = renderer.toSvg(g);
+                    svg = renderer.toSvg(svgGraph);
                 }
                 fs.writeFileSync(options.s, svg, "utf-8");
             }
