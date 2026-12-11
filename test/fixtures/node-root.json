@@ -1,0 +1,47 @@
+{
+  "id": "root",
+  "layoutOptions": {
+    "elk.algorithm": "layered",
+    "elk.hierarchyHandling": "INCLUDE_CHILDREN",
+    "org.eclipse.elk.json.edgeCoords": "ROOT"
+  },
+  "children": [
+    {
+      "id": "a",
+      "width": 40,
+      "height": 30,
+      "ports": [
+        {
+          "id": "a.p",
+          "width": 4,
+          "height": 4
+        }
+      ],
+      "children": [
+        {
+          "id": "b",
+          "width": 40,
+          "height": 30,
+          "ports": [
+            {
+              "id": "b.p",
+              "width": 4,
+              "height": 4
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "e",
+          "sources": [
+            "a"
+          ],
+          "targets": [
+            "b"
+          ]
+        }
+      ]
+    }
+  ]
+}
