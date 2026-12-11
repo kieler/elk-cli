@@ -28,6 +28,20 @@ const elk = new ELK();
 function createSvgRenderer() {
     const renderer = new elksvg.Renderer();
     const edgeCoordsOption = "org.eclipse.elk.json.edgeCoords";
+    // ELK accepts the fully qualified layout option id or any suffix starting
+    // at a dot, e.g. "elk.json.edgeCoords" or "edgeCoords".
+    const edgeCoordsAliases = edgeCoordsOption
+        .split(".")
+        .map((_, index, parts) => parts.slice(index).join("."));
+
+    function getEdgeCoords(layoutOptions) {
+        for (const alias of edgeCoordsAliases) {
+            if (layoutOptions && layoutOptions[alias] !== undefined) {
+                return layoutOptions[alias];
+            }
+        }
+        return undefined;
+    }
 
     renderer.registerEdges = function(node, inheritedEdgeCoords) {
         const isRoot = inheritedEdgeCoords === undefined;
@@ -35,7 +49,7 @@ function createSvgRenderer() {
             this._rootId = node.id;
         }
 
-        const option = node.layoutOptions && node.layoutOptions[edgeCoordsOption];
+        const option = getEdgeCoords(node.layoutOptions);
         const edgeCoords = option && option !== "INHERIT"
             ? option
             : (isRoot ? "CONTAINER" : inheritedEdgeCoords);
