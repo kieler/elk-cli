@@ -19,23 +19,36 @@ const elk = new ELK();
 /**
  * Work around two limitations in elkjs-svg 0.2.1's edge registration:
  * - Edge endpoints may be port ids, not just node ids.
- * - Edge section points are relative to the edge's `container`, which may be
- *   a compound node different from the source node's parent.
- * Registering an edge in the group of its container also keeps the SVG
- * transform consistent with the coordinates of its section points.
+ * - Edge section points use the effective org.eclipse.elk.json.edgeCoords
+ *   coordinate system. ELK emits `container` in CONTAINER mode, but omits it
+ *   in PARENT and ROOT mode.
+ * Registering an edge in the matching group keeps the SVG transform consistent
+ * with the coordinates of its section points.
  */
 function createSvgRenderer() {
     const renderer = new elksvg.Renderer();
+    const edgeCoordsOption = "org.eclipse.elk.json.edgeCoords";
 
-    renderer.registerEdges = function(node) {
+    renderer.registerEdges = function(node, inheritedEdgeCoords) {
+        const isRoot = inheritedEdgeCoords === undefined;
+        if (isRoot) {
+            this._rootId = node.id;
+        }
+
+        const option = node.layoutOptions && node.layoutOptions[edgeCoordsOption];
+        const edgeCoords = option && option !== "INHERIT"
+            ? option
+            : (isRoot ? "CONTAINER" : inheritedEdgeCoords);
+
         for (const edge of node.edges || []) {
-            const container = edge.container || node.id;
+            const container = edge.container ||
+                (edgeCoords === "ROOT" ? this._rootId : node.id);
             if (this._edgeParents[container]) {
                 this._edgeParents[container].push(edge);
             }
         }
         for (const child of node.children || []) {
-            this.registerEdges(child);
+            this.registerEdges(child, edgeCoords);
         }
     };
 
