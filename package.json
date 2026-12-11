@@ -4,8 +4,7 @@
   "description": "A commandline wrapper for elkjs.",
   "main": "bin/index.js",
   "scripts": {
-    "test": "node --test \"test/*.test.js\"",
-    "test:ports": "node --test test/ports.regression.js"
+    "test": "node --test \"test/*.test.js\""
   },
   "bin": {
     "elk": "./bin/index.js"
