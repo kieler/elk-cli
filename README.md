@@ -43,3 +43,14 @@ or a new `test/*.test.js` file. The helpers in `test/helpers.js` run the CLI,
 parse its JSON and SVG output, and check polyline endpoints in absolute SVG
 coordinates. For an edge fixture, use the edge ID and the expected first and
 last points as `[x, y]` pairs.
+
+## Release to npm
+
+Set up a GitHub Actions trusted publisher for `@kieler/elk-cli` in npm using
+organization `kieler`, repository `elk-cli`, and workflow filename
+`publish.yml`. The workflow uses OIDC and needs no npm token secret.
+
+Commit the new version in both `package.json` and `package-lock.json`. Then
+publish a GitHub release from that commit with the tag `v<version>`. The
+workflow tests and packs that commit, verifies the tarball checksum, and
+publishes the tarball to npm. GitHub prereleases use the npm `next` tag.
