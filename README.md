@@ -43,7 +43,3 @@ or a new `test/*.test.js` file. The helpers in `test/helpers.js` run the CLI,
 parse its JSON and SVG output, and check polyline endpoints in absolute SVG
 coordinates. For an edge fixture, use the edge ID and the expected first and
 last points as `[x, y]` pairs.
-
-The port fixtures run with the rest of the suite. Their TODO marks keep the
-known rendering failures visible in CI while PR #7 is pending. Remove the
-marks once the fix lands so future failures fail CI.
