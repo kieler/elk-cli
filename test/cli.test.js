@@ -17,6 +17,27 @@ test("SVG export preserves the example layout and accepts custom CSS", t => {
     assert.equal(embeddedCss.replace(/\s+/g, " ").trim(), stylesheet.replace(/\s+/g, " ").trim());
 });
 
+test("SVG edges are rendered with arrowheads", t => {
+    const { svg } = render(t, readGraph("../examples/graph.json"));
+    const edges = [
+        ...svg.getElementsByTagName("polyline"),
+        ...svg.getElementsByTagName("path"),
+    ].filter(element => element.getAttribute("class") === "edge");
+    assert.ok(edges.length > 0, "Expected at least one rendered edge");
+    for (const edge of edges) {
+        assert.equal(edge.getAttribute("marker-end"), "url(#arrow)");
+    }
+});
+
+test("an edge can opt out of the arrowhead marker", t => {
+    const graph = readGraph("../examples/graph.json");
+    graph.edges[0].attributes = { "marker-end": "none" };
+    const { svg } = render(t, graph);
+
+    assert.equal(svg.getElementById("e1").getAttribute("marker-end"), "none");
+    assert.equal(svg.getElementById("e2").getAttribute("marker-end"), "url(#arrow)");
+});
+
 for (const option of ["org.eclipse.elk.json.edgeCoords", "elk.json.edgeCoords", "json.edgeCoords", "edgeCoords"]) {
     test(`nested node edge uses root coordinates with ${option}`, t => {
         const graph = readGraph("fixtures/node-root.json");
