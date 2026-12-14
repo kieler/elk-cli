@@ -43,3 +43,10 @@ or a new `test/*.test.js` file. The helpers in `test/helpers.js` run the CLI,
 parse its JSON and SVG output, and check polyline endpoints in absolute SVG
 coordinates. For an edge fixture, use the edge ID and the expected first and
 last points as `[x, y]` pairs.
+
+## Release to npm
+
+Commit the new version in both `package.json` and `package-lock.json`. Then
+publish a GitHub release from that commit with the tag `v<version>`. The
+workflow tests and packs that commit, verifies the tarball checksum, and
+publishes the tarball to npm.

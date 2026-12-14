@@ -1,0 +1,81 @@
+name: Publish to npm
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'kieler/elk-cli' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.15.0'
+          package-manager-cache: false
+      - name: Check release tag
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [[ "$RELEASE_TAG" != "v$version" ]]; then
+            echo "Release tag must be v$version, got $RELEASE_TAG" >&2
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm test
+      - name: Pack and checksum npm tarball
+        id: pack
+        run: |
+          release_dir="$RUNNER_TEMP/elk-cli-release"
+          mkdir -p "$release_dir"
+          tarball=$(npm pack --ignore-scripts --pack-destination "$release_dir")
+          mv "$release_dir/$tarball" "$release_dir/elk-cli.tgz"
+          read -r sha256 _ < <(sha256sum "$release_dir/elk-cli.tgz")
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        id: upload
+        with:
+          name: elk-cli-release-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/elk-cli-release/elk-cli.tgz
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.15.0'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: ${{ runner.temp }}/elk-cli-release
+      - name: Publish verified tarball via npm trusted publishing
+        working-directory: ${{ runner.temp }}/elk-cli-release
+        env:
+          EXPECTED_SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  elk-cli.tgz\n' "$EXPECTED_SHA256" | sha256sum --check
+          npm publish ./elk-cli.tgz --access public --tag latest --ignore-scripts
