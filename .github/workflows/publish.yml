@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'kieler/elk-cli'
+    if: github.repository == 'kieler/elk-cli' && !github.event.release.prerelease
     runs-on: ubuntu-latest
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
@@ -75,8 +75,7 @@ jobs:
         working-directory: ${{ runner.temp }}/elk-cli-release
         env:
           EXPECTED_SHA256: ${{ needs.build.outputs.sha256 }}
-          DIST_TAG: ${{ github.event.release.prerelease && 'next' || 'latest' }}
         run: |
           [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]
           printf '%s  elk-cli.tgz\n' "$EXPECTED_SHA256" | sha256sum --check
-          npm publish ./elk-cli.tgz --access public --tag "$DIST_TAG" --ignore-scripts
+          npm publish ./elk-cli.tgz --access public --tag latest --ignore-scripts
