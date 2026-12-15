@@ -66,6 +66,23 @@ function createSvgRenderer() {
         }
     };
 
+    // The default elkj format describes directed edges. elkjs-svg however
+    // registers an "arrow" marker in <defs> but never references it, so every
+    // edge is rendered without an arrowhead (kieler/elkjs#337). Attach the
+    // marker to each rendered edge unless the graph itself already provides a
+    // marker-end attribute, which allows opting out with "none".
+    for (const method of ["renderPolyline", "renderPath"]) {
+        const renderEdge = renderer[method];
+        renderer[method] = function(edge, bends) {
+            const element = renderEdge.call(this, edge, bends);
+            const attributes = element.attributes || {};
+            if (attributes["marker-end"] == null) {
+                element.attributes = { ...attributes, "marker-end": "url(#arrow)" };
+            }
+            return element;
+        };
+    }
+
     return renderer;
 }
 
